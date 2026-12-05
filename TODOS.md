@@ -1,6 +1,8 @@
 # Dynamic Central Audio — Deferred Work
 
 ## Open (2026-10-29, after v0.7.2 "(manual)" fix)
+- [ ] v0.7.5 (ATV takeover debounce, 5 s) released + installed via Private HACS 2026-12-05; **needs an HA restart to load**,
+  then live check: open an app on the Living Room ATV during AirPlay → Main Floor must stay on; play a show → off after ~5 s.
 - [x] Restart-time "(manual)" (bit 2026-11-20) — fixed in v0.7.4: wait for occupancy sensors (≤5 min), then adopt an
   already-on speaker as integration-owned. Trade-off: a speaker someone turned on by hand before a restart is treated as ours.
 - [x] Live-verified 2026-11-20 20:49 MST: second_floor was on through the v0.7.4 restart (adopted, not "(manual)"),
