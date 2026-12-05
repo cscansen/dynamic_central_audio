@@ -22,6 +22,7 @@ from .const import (
     DEFAULT_SOURCE_OFF_DELAY,
     DEFAULT_VOLUME_OFFSET,
     DEFAULT_PARTY_TRIGGER_APPS,
+    DEFAULT_ATV_CONFIRM_SECONDS,
     RESTORE_ANY_STOPPED,
     RESTORE_ALL_STOPPED,
     RESTORE_OCCUPIED,
@@ -299,6 +300,10 @@ class ZoneCoordinator(DataUpdateCoordinator):
         # Pending restore timer handles keyed by entity_id (cancelled if ATV resumes)
         self._atv_restore_handles: dict[str, Any] = {}
 
+        # Pending "is it really playing?" timers keyed by entity_id (v0.7.5): an ATV must stay
+        # playing DEFAULT_ATV_CONFIRM_SECONDS before it overrides the zone.
+        self._atv_confirm_handles: dict[str, Any] = {}
+
         # Pending deactivation timer handles
         self._occ_deactivate_handle = None
         self._source_deactivate_handle = None
@@ -481,6 +486,9 @@ class ZoneCoordinator(DataUpdateCoordinator):
         for cancel in self._atv_restore_handles.values():
             cancel()
         self._atv_restore_handles.clear()
+        for cancel in self._atv_confirm_handles.values():
+            cancel()
+        self._atv_confirm_handles.clear()
 
     def _cancel_follow_me_reset(self) -> None:
         if self._follow_me_reset_handle:
@@ -540,26 +548,26 @@ class ZoneCoordinator(DataUpdateCoordinator):
             if entity_id in self._atv_restore_handles:
                 self._atv_restore_handles.pop(entity_id)()
 
-            self._atv_excluded_by.add(entity_id)
-            _LOGGER.info("%s: ATV override by %s", self.zone_name, entity_id)
+            if entity_id in self._atv_excluded_by:
+                return  # already overriding (e.g. app_id changed while playing)
 
-            if self._is_occupied():
-                mp = self.config.get("media_player")
-                async with self._lock:
-                    # The speaker fades down for several seconds; switch the TV amp on
-                    # meanwhile rather than after (same timing as before v0.7.3).
-                    off = (self.hass.async_create_task(
-                        self._deactivate_zone_immediate(f"ATV override: {entity_id}"))
-                        if mp else None)
-                    amp = excl.get("amp_switch")
-                    if amp:
-                        await self.hass.services.async_call("switch", "turn_on", {"entity_id": amp})
-                    if off is not None:
-                        await off
-            else:
-                _LOGGER.debug("%s: ATV %s override tracked; amp/zone deferred until occupancy", self.zone_name, entity_id)
+            # Debounce (v0.7.5): opening an app on the ATV reports "playing" for ~2 s with
+            # nothing on screen. Only take the zone over if it is still playing after the
+            # confirm delay; a blip that ends sooner leaves the music alone.
+            confirm = float(excl.get("confirm_seconds", DEFAULT_ATV_CONFIRM_SECONDS))
+            if confirm > 0:
+                if entity_id not in self._atv_confirm_handles:
+                    self._atv_confirm_handles[entity_id] = async_call_later(
+                        self.hass, confirm, self._make_confirm_cb(entity_id),
+                    )
+                    _LOGGER.debug("%s: ATV %s playing — confirming in %gs", self.zone_name, entity_id, confirm)
+                return
+            await self._apply_atv_override(entity_id, excl)
 
         elif new_state_str in ("idle", "off", "paused", "standby"):
+            if entity_id in self._atv_confirm_handles:
+                self._atv_confirm_handles.pop(entity_id)()
+                _LOGGER.info("%s: ATV %s stopped before the confirm delay — no override", self.zone_name, entity_id)
             if entity_id not in self._atv_excluded_by:
                 return
             if self._should_restore(entity_id, excl):
@@ -574,6 +582,46 @@ class ZoneCoordinator(DataUpdateCoordinator):
                     await self._restore_from_atv(entity_id, excl)
 
         self.async_set_updated_data(self.data)
+
+    def _make_confirm_cb(self, entity_id: str):
+        @callback
+        def _cb(_now) -> None:
+            self.hass.async_create_task(self._confirm_atv_override(entity_id))
+        return _cb
+
+    async def _confirm_atv_override(self, entity_id: str) -> None:
+        """Confirm delay passed: override only if the ATV is still playing a non-bypassed app."""
+        self._atv_confirm_handles.pop(entity_id, None)
+        excl = next((e for e in self.config.get("atv_exclusions", []) if entity_id in _excl_entities(e)), None)
+        state = self.hass.states.get(entity_id)
+        if not excl or not state or state.state != "playing":
+            return
+        bypass_app_ids = excl.get("bypass_app_ids", [])
+        if bypass_app_ids and _app_matches(self.hass, entity_id, bypass_app_ids):
+            return
+        await self._apply_atv_override(entity_id, excl)
+        self.async_set_updated_data(self.data)
+
+    async def _apply_atv_override(self, entity_id: str, excl: dict) -> None:
+        """Take the zone over for a playing ATV: speaker off, TV amp on (if the room is occupied)."""
+        self._atv_excluded_by.add(entity_id)
+        _LOGGER.info("%s: ATV override by %s", self.zone_name, entity_id)
+
+        if self._is_occupied():
+            mp = self.config.get("media_player")
+            async with self._lock:
+                # The speaker fades down for several seconds; switch the TV amp on
+                # meanwhile rather than after (same timing as before v0.7.3).
+                off = (self.hass.async_create_task(
+                    self._deactivate_zone_immediate(f"ATV override: {entity_id}"))
+                    if mp else None)
+                amp = excl.get("amp_switch")
+                if amp:
+                    await self.hass.services.async_call("switch", "turn_on", {"entity_id": amp})
+                if off is not None:
+                    await off
+        else:
+            _LOGGER.debug("%s: ATV %s override tracked; amp/zone deferred until occupancy", self.zone_name, entity_id)
 
     def _should_restore(self, entity_id: str, excl: dict) -> bool:
         condition = excl.get("restore_condition", RESTORE_ANY_STOPPED)

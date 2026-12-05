@@ -15,6 +15,9 @@ DEFAULT_PRIORITY = 5
 DEFAULT_SOURCE_OFF_DELAY = 300  # 5 min — delay before zones shut off when source stops
 
 # Zone defaults
+# An Apple TV must keep playing this long before it takes a zone over: opening an app reports
+# "playing" for a second or two with nothing on screen (v0.7.5).
+DEFAULT_ATV_CONFIRM_SECONDS = 5
 DEFAULT_OFF_DELAY = 600          # 10 min — delay before zone shuts off when room empties
 DEFAULT_RESTORE_DELAY = 300      # 5 min — delay before ATV exclusion restore (occupied condition)
 DEFAULT_VOLUME_OFFSET = 0.0

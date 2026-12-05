@@ -168,6 +168,11 @@ on), `glow-border`, `glow-border-strong`, `glow-shadow`, `glow-card-shadow`, `gl
 
 ## Changelog
 
+### v0.7.5
+- **Fix:** opening an app on a zone's Apple TV briefly reports "playing" with nothing on screen, which faded the
+  zone's speakers off and turned them back on a minute later. An Apple TV now has to keep playing for 5 seconds
+  before it takes a zone over (per-exclusion `confirm_seconds`; 0 restores the old instant behaviour).
+
 ### v0.7.4
 - **Fix:** after a Home Assistant restart, a speaker that was already playing came back as "(manual)" and never
   turned off when its room emptied, because the room sensors hadn't loaded yet. The zone now waits for its room
