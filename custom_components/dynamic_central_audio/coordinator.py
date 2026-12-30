@@ -315,6 +315,11 @@ class ZoneCoordinator(DataUpdateCoordinator):
         # SystemCoordinator.async_enable_party_mode).
         self._zone_party_active: bool = False
 
+        # Configured source inputs the zone speaker's current source_list doesn't offer
+        # (renamed/removed on the device since setup). Logged once per change, shown on the
+        # zone status sensor (v0.7.6).
+        self._missing_inputs: set[str] = set()
+
         self._lock = asyncio.Lock()
 
     async def async_config_entry_first_refresh(self) -> None:
@@ -420,6 +425,11 @@ class ZoneCoordinator(DataUpdateCoordinator):
         new_state = event.data.get("new_state")
         if new_state is None:
             return
+        old_state = event.data.get("old_state")
+        old_list = old_state.attributes.get("source_list") if old_state else None
+        new_list = new_state.attributes.get("source_list")
+        if new_list != old_list:
+            self._on_source_list_changed(old_list, new_list)
         if new_state.state == "off":
             self._manual_on = False
             return
@@ -428,6 +438,46 @@ class ZoneCoordinator(DataUpdateCoordinator):
         if new_state.state not in ("unavailable", "unknown") and not self._zone_active:
             _LOGGER.info("%s: manual power-on detected — triggering immediate refresh", self.zone_name)
             self.hass.async_create_task(self.async_request_refresh())
+
+    def _on_source_list_changed(self, old_list, new_list) -> None:
+        """The speaker's source_list changed at runtime (input renamed/added/removed, or the
+        list only arrived after power-on). Re-check configured inputs and, if the active
+        source's input just became selectable on a zone we're driving, re-run routing so it
+        gets selected instead of staying on whatever input the speaker woke up on."""
+        self._update_missing_inputs(new_list)
+        if not new_list or not self._zone_active or self._deactivating:
+            return
+        system = self.get_system_coordinator()
+        source = system.active_source if system else None
+        name = source.get("source_name") if source else None
+        if name and name in new_list and name not in (old_list or []):
+            _LOGGER.info("%s: input %s now in source_list — reselecting", self.zone_name, name)
+            self.hass.async_create_task(self.async_request_refresh())
+
+    def _update_missing_inputs(self, source_list) -> None:
+        """Track configured inputs absent from the speaker's source_list.
+
+        An empty/absent list is ignored: many speakers drop source_list while off or
+        unavailable, which says nothing about whether an input still exists.
+        """
+        if not source_list:
+            return
+        system = self.get_system_coordinator()
+        if not system:
+            return
+        configured = {
+            s.get("source_name") for s in (system.config or {}).get("sources", []) if s.get("source_name")
+        }
+        missing = configured - set(source_list)
+        for name in sorted(missing - self._missing_inputs):
+            _LOGGER.warning(
+                "%s: configured input %r is not in %s's source_list %s — it won't be selected "
+                "until it reappears or the source is reconfigured",
+                self.zone_name, name, self.config.get("media_player"), list(source_list),
+            )
+        for name in sorted(self._missing_inputs - missing):
+            _LOGGER.info("%s: input %r is back in source_list", self.zone_name, name)
+        self._missing_inputs = missing
 
     @callback
     def on_source_changed(self) -> None:
@@ -833,6 +883,13 @@ class ZoneCoordinator(DataUpdateCoordinator):
 
         if not system:
             return {"status": STATUS_NO_SYSTEM, "active": False, "routing_mode": ROUTING_NONE}
+
+        # Poll fallback for source_list drift (also covers inputs already missing at startup,
+        # when no state-change event will arrive).
+        mp = self.config.get("media_player")
+        mp_state = self.hass.states.get(mp) if mp else None
+        if mp_state:
+            self._update_missing_inputs(mp_state.attributes.get("source_list"))
 
         if not system._system_active:
             if self._zone_active:

@@ -97,10 +97,12 @@ class FakeHass:
         return asyncio.get_running_loop().create_task(coro)
 
     def set_state(self, eid, state, attrs=None):
+        old = self.states._s.get(eid)
         self.states._s[eid] = State(state, attrs)
         if eid == MP:
             for cb in self.listeners:
-                cb(types.SimpleNamespace(data={"entity_id": eid, "new_state": self.states._s[eid]}))
+                cb(types.SimpleNamespace(data={"entity_id": eid, "old_state": old,
+                                               "new_state": self.states._s[eid]}))
 
     async def _run(self, service, data):
         async with self._entity_lock:      # PARALLEL_UPDATES 1

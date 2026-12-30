@@ -245,6 +245,8 @@ class ZoneStatusSensor(CoordinatorEntity, SensorEntity):
         if self.coordinator._atv_excluded_by:
             attrs["atv_excluded_by"] = list(self.coordinator._atv_excluded_by)
             attrs["party_mode_suspends_exclusion"] = self.coordinator._party_suspends_exclusion()
+        if self.coordinator._missing_inputs:
+            attrs["missing_inputs"] = sorted(self.coordinator._missing_inputs)
         return attrs
 
     @property

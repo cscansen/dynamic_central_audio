@@ -160,13 +160,21 @@ on), `glow-border`, `glow-border-strong`, `glow-shadow`, `glow-card-shadow`, `gl
 ## Notes
 
 - Zones are fully isolated per system entry — an alt/room-specific system with no HA-exposed source stays idle and does not interact with other systems
-- `select_source` is only called if the input name appears in the zone entity's `source_list`
+- `select_source` is only called if the input name appears in the zone entity's `source_list`. The list is watched
+  at runtime: a configured input that disappears (renamed/removed on the device) logs one warning and shows in the
+  zone status sensor's `missing_inputs` attribute; an empty list (speaker off/unavailable) is not treated as missing
 - Volume offset is applied on top of the source's base volume and clamped to [0.0, 1.0]
 - Follow-me switch states and volume offsets persist across HA restarts (RestoreEntity)
 - Disabling a zone's follow-me switch schedules an automatic re-enable at 07:00 local time; toggling it back on manually cancels the timer; the timer survives HA restarts and integration reloads
 - ATV exclusion restore triggers on `idle`, `off`, `paused`, and `standby` states
 
 ## Changelog
+
+### v0.7.6
+- **New:** runtime `source_list` change detection. If a source's input is renamed or removed on the speaker after
+  setup, the zone logs a warning once and lists it in `missing_inputs` on its status sensor (cleared when the input
+  comes back). If a speaker only publishes its input list after power-on, the input is now selected when the list
+  arrives instead of the speaker staying on whatever input it woke up on.
 
 ### v0.7.5
 - **Fix:** opening an app on a zone's Apple TV briefly reports "playing" with nothing on screen, which faded the
