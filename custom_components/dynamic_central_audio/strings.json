@@ -13,8 +13,11 @@
         "description": "{step_title}",
         "data": {
           "system_name": "System name",
-          "reference_entity": "Any zone media player (used to discover source inputs)",
+          "reference_entity": "Any zone media player",
           "source_off_delay_seconds": "Source-off delay (seconds)"
+        },
+        "data_description": {
+          "reference_entity": "Pick any zone from your audio system (not a special entity). Its source_list is read to discover the available inputs for the source dropdown. Optional; leave blank to type input names by hand."
         }
       },
       "add_source": {
@@ -82,8 +85,11 @@
       "init": {
         "title": "Edit System",
         "data": {
-          "reference_entity": "Reference zone entity",
+          "reference_entity": "Any zone media player",
           "source_off_delay_seconds": "Source-off delay (seconds)"
+        },
+        "data_description": {
+          "reference_entity": "Pick any zone from your audio system (not a special entity). Its source_list is read to discover the available inputs for the source dropdown. Optional; leave blank to type input names by hand."
         }
       },
       "edit_source": {
