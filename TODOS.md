@@ -8,14 +8,14 @@
 - [x] Live-verified 2026-11-20 20:49 MST: second_floor was on through the v0.7.4 restart (adopted, not "(manual)"),
   source stopped 20:44:48, source off-delay faded it off at 20:49:55, no `turn_on` after. Same `_deactivate_zone_immediate`
   path as the empty-room off-delay; that trigger itself is covered by tests, not yet watched live.
-- [ ] `coordinator.py` `zone_device_info` uses `dr.async_get_device(identifiers=…)` — deprecated, breaks in HA 2027.8;
+- [~] (night runner 2026-12-29: patch to review) `coordinator.py` `zone_device_info` uses `dr.async_get_device(identifiers=…)` — deprecated, breaks in HA 2027.8;
   switch to `async_get_device_by_identifier`.
 - [x] v0.7.2 released on GitHub (2026-11-15) and installed through **Private HACS**; DCA is no longer in HACS. Release flow: bump manifest + README changelog, tag, push, `gh release create`, then `private_hacs.update` (`full_name: cscansen/dynamic_central_audio`) + HA restart.
 
 ## v0.2.0 — Changes after v0.1.0 testing
 
 ### UI / Label Fixes
-- [ ] Rename "Reference zone entity" field label in system config flow to something like "Any zone media player" with description clarifying: pick any zone from your audio system — its `source_list` is used to discover available inputs. The current label implies a special entity that doesn't exist.
+- [~] (night runner 2026-12-29: patch to review) Rename "Reference zone entity" field label in system config flow to something like "Any zone media player" with description clarifying: pick any zone from your audio system — its `source_list` is used to discover available inputs. The current label implies a special entity that doesn't exist.
 
 ### Features
 - [x] Per-source follow-me switch — integration creates `switch.dynamic_central_audio_<system>_<source>_follow_me` for each source; replaces gate_entity/gate_state config fields; defaults ON; RestoreEntity. Coordinator checks switch state before treating source as active. **Note:** current gate_entity field is optional/skippable in v0.1.0 but is effectively required for sources like LR ATV — the per-source switch fixes this by always creating it.
@@ -36,8 +36,8 @@
 
 ## Future / v2+
 
-- [ ] Staircase prewarm: `binary_sensor.stairs_occupied` → pre-activate main_floor + second_floor
+- [~] (night runner 2026-12-29: patch to review) Staircase prewarm: `binary_sensor.stairs_occupied` → pre-activate main_floor + second_floor
 - [ ] Sonos group-join zone activation mode
-- [ ] Dynamic runtime `source_list` change detection
-- [ ] Per-zone source_off_delay override
-- [ ] Secondary gate condition per source — "only follow if X entity is in Y state" (e.g. person home, time of day); needed for exotic conditions beyond the per-source follow-me switch
+- [~] (night runner 2026-12-29: patch to review) Dynamic runtime `source_list` change detection
+- [~] (night runner 2026-12-29: patch to review) Per-zone source_off_delay override
+- [~] (night runner 2026-12-29: patch to review) Secondary gate condition per source — "only follow if X entity is in Y state" (e.g. person home, time of day); needed for exotic conditions beyond the per-source follow-me switch
