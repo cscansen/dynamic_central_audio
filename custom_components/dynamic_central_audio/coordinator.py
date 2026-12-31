@@ -44,14 +44,14 @@ STARTUP_OCC_WAIT_SEC = 300  # give up waiting for unavailable occupancy sensors 
 _HAS_VIA_DEVICE_ID = "via_device_id" in getattr(dr.DeviceInfo, "__annotations__", {})
 
 
-def _device_by_identifier(registry, identifier: tuple[str, str]):
+def _device_by_identifier(registry, identifier: tuple[str, str], config_entry_id: str):
     """Look up a device by one identifier tuple.
 
     `async_get_device(identifiers=…)` is deprecated and breaks in HA 2027.8; newer cores
     have `async_get_device_by_identifier`. Use it when present, else fall back for older HA.
     """
     if (by_identifier := getattr(registry, "async_get_device_by_identifier", None)) is not None:
-        return by_identifier(identifier)
+        return by_identifier(identifier, config_entry_id)
     return registry.async_get_device(identifiers={identifier})
 
 
@@ -376,7 +376,7 @@ class ZoneCoordinator(DataUpdateCoordinator):
         if _HAS_VIA_DEVICE_ID:
             # Parent not registered yet (zone set up first) → omit; the registry keeps any
             # link already stored, and the next setup fills it in.
-            if device := _device_by_identifier(dr.async_get(self.hass), parent):
+            if device := _device_by_identifier(dr.async_get(self.hass), parent, self.config["system_entry_id"]):
                 info["via_device_id"] = device.id
         else:
             info["via_device"] = parent

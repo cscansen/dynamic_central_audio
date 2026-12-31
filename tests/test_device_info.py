@@ -56,7 +56,8 @@ class NewRegistry:
         self.devices = devices
         self.calls = []
 
-    def async_get_device_by_identifier(self, identifier):
+    def async_get_device_by_identifier(self, identifier, config_entry_id):
+        assert config_entry_id == "sys1", config_entry_id
         self.calls.append(identifier)
         return self.devices.get(identifier)
 

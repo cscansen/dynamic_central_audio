@@ -170,6 +170,9 @@ on), `glow-border`, `glow-border-strong`, `glow-shadow`, `glow-card-shadow`, `gl
 
 ## Changelog
 
+### v0.7.7
+- **Fix:** on current Home Assistant, v0.7.6 failed to add any zone entities (all zones showed unavailable).
+
 ### v0.7.6
 - **New:** runtime `source_list` change detection. If a source's input is renamed or removed on the speaker after
   setup, the zone logs a warning once and lists it in `missing_inputs` on its status sensor (cleared when the input
