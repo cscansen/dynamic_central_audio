@@ -37,7 +37,6 @@
 ## Future / v2+
 
 - [~] (night runner 2026-12-29: patch to review) Staircase prewarm: `binary_sensor.stairs_occupied` → pre-activate main_floor + second_floor
-- [ ] Sonos group-join zone activation mode
 - [x] Dynamic runtime `source_list` change detection
 - [~] (night runner 2026-12-29: patch to review) Per-zone source_off_delay override
 - [~] (night runner 2026-12-29: patch to review) Secondary gate condition per source — "only follow if X entity is in Y state" (e.g. person home, time of day); needed for exotic conditions beyond the per-source follow-me switch
